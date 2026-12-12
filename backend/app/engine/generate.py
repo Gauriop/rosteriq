@@ -32,7 +32,8 @@ def generate(ctx: Ctx, preset: dict | None = None) -> dict:
             cands = candidate_backups(ctx, roster, pid, d)
             if not cands:
                 return
-            cands.sort(key=lambda b: (0 if ctx.emps[b].is_floater else 1, cover_count[b], b))
+                        # prefer a person already covering this brand today (one person per brand-day), then relief staff, then least used
+            cands.sort(key=lambda b: (0 if roster[(b, ds)].covering else 1, 0 if ctx.emps[b].is_floater else 1, cover_count[b], b))
             b = cands[0]
             roster[(b, ds)].covering.append(pid)
             cover_count[b] += 1

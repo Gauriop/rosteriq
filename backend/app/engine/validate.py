@@ -33,10 +33,14 @@ def suggest_cover(ctx: Ctx, roster, pid, d):
     props, texts = [], []
     for eid in candidate_backups(ctx, roster, pid, d)[:4]:
         en = roster[(eid, ds)]
+        brand = ctx.brand_of(pid)
+        # one person covers the whole brand for the day: include every other short process they are assigned to
+        extra = [q for q in ctx.procs if q != pid and ctx.brand_of(q) == brand and (eid, q) in ctx.role
+                 and q not in en.covering and len(staffing(ctx, roster, q, d)) < ctx.minreq(q, d)]
+        covering = sorted(set(en.covering + [pid] + extra))
         kind = "relief staff" if ctx.emps[eid].is_floater else "backup"
-        label = f"Assign {ctx.emps[eid].name} ({kind}) to cover {ctx.label(pid)}"
-        props.append({"label": label, "change": {"employee_id": eid, "date": ds, "status": WORK,
-                                                 "covering": sorted(set(en.covering + [pid]))}})
+        label = f"Assign {ctx.emps[eid].name} ({kind}) to cover " + ", ".join(ctx.label(c) for c in covering)
+        props.append({"label": label, "change": {"employee_id": eid, "date": ds, "status": WORK, "covering": covering}})
         texts.append(label)
     for eid in ctx.primaries[pid]:
         en = roster.get((eid, ds))
