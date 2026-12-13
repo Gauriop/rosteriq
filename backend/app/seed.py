@@ -1,31 +1,3 @@
-"""Realistic demo dataset: 40 employees, 25 brands (80% single-resource), 5 pods."""
-from datetime import date, timedelta
-from . import models as m
-
-NAMES = [
-    "Aarav Mehta", "Diya Nair", "Kabir Shah", "Isha Verma", "Rohan Iyer", "Ananya Rao", "Vihaan Joshi",
-    "Meera Kulkarni", "Arjun Patil", "Sneha Desai", "Karan Malhotra", "Pooja Singh", "Aditya Kapoor",
-    "Riya Sharma", "Nikhil Bhat", "Tanvi Gupta", "Yash Chavan", "Priya Menon", "Siddharth Roy",
-    "Neha Jain", "Manav Sethi", "Kavya Reddy", "Harsh Agarwal", "Simran Kaur", "Omkar Pawar",
-    "Shruti Naik", "Dev Khanna", "Aisha Khan", "Varun Bose", "Lakshmi Pillai", "Rahul Deshmukh",
-    "Tara Fernandes", "Zoya Ansari", "Imran Qureshi", "Gauri Kale", "Ishaan Trivedi", "Mansi Joshi",
-    "Rajat Nambiar", "Farah Siddiqui", "Jay Thakkar",
-]
-POD_NAMES = ["Alpha", "Bravo", "Charlie", "Delta", "Echo"]
-SOLO_BRANDS = [
-    "Glowberry", "UrbanThread", "NutriNest", "PetPlush", "Kalaa Kraft", "BrewBox", "FitFuel", "Aurelia Jewels",
-    "TinyTots", "LeafLore", "Zenwear", "SnackSutra", "HomeHaven", "Bloom & Co", "GadgetGully", "Velvet Vows",
-    "SpiceRoute", "AquaPure", "Ink & Oak", "TrailMate",
-]
-MULTI_BRANDS = ["MegaMart Fashion", "Heritage Tea", "LumiSkin", "CartKing", "FreshCrate"]
-FLOATERS = [f"e{n}" for n in range(33, 41)]   # 8 relief staff
-
-
-def next_month_start(today=None) -> date:
-    t = today or date.today()
-    return date(t.year + (t.month == 12), 1 if t.month == 12 else t.month + 1, 1)
-
-
 def seed_database(db, today=None) -> None:
     pad = lambda n: f"{n:02d}"  # noqa: E731
     base = next_month_start(today)
@@ -33,6 +5,7 @@ def seed_database(db, today=None) -> None:
     # ---- pods & employees ----
     for i, n in enumerate(POD_NAMES):
         db.add(m.Pod(id=f"p{i+1}", name=f"Pod {n}", lead_id=f"e{pad(i+1)}"))
+    db.flush()  # pods must exist before employees reference them (PostgreSQL enforces foreign keys)
     for i, name in enumerate(NAMES):
         eid = f"e{pad(i+1)}"
         first, last = name.lower().split()
@@ -53,7 +26,8 @@ def seed_database(db, today=None) -> None:
     for i, name in enumerate(all_brands):
         db.add(m.Brand(id=f"b{pad(i+1)}", name=name, description=f"{name} D2C store operations", active=True))
 
-    procs, asg = [], []
+    db.flush()  # brands, employees and process types exist before processes / assignments reference them
+    procs, asg, asg_rows = [], [], []
     counter = {"p": 0, "a": 0}
 
     def add_proc(brand, typ, cal, mn=1, wmin=None):
@@ -67,7 +41,7 @@ def seed_database(db, today=None) -> None:
     def assign(emp, pid, role="PRIMARY"):
         counter["a"] += 1
         asg.append((emp, pid, role))
-        db.add(m.Assignment(id=f"a{counter['a']:03d}", employee_id=emp, process_id=pid, role=role))
+        asg_rows.append(m.Assignment(id=f"a{counter['a']:03d}", employee_id=emp, process_id=pid, role=role))
 
     # ---- 20 single-resource brands: ONE employee handles ALL processes of the brand ----
     for i in range(20):
@@ -113,6 +87,9 @@ def seed_database(db, today=None) -> None:
             for p in procs:
                 if p["brand"] == brand:
                     assign(fl, p["id"], "BACKUP")
+
+    db.flush()                # processes are in the database ...
+    db.add_all(asg_rows)      # ... so assignments can now reference them
 
     # ---- holidays (sample) and demo leaves in the NEXT month ----
     holidays = [("2026-12-25", "Christmas"), ("2027-01-01", "New Year's Day"), ("2027-01-14", "Makar Sankranti"),
