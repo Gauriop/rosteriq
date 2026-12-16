@@ -1,5 +1,11 @@
 pipeline {
-  agent any
+  agent {
+    node {
+      label ''
+      // C: is full, so build on D: (the Jenkins service account must be able to write there)
+      customWorkspace 'D:\\jenkins\\rosteriq'
+    }
+  }
 
   options {
     timestamps()
@@ -7,10 +13,13 @@ pipeline {
   }
 
   environment {
-    // Python launcher on the Jenkins machine (use 'python' if 'py -3.11' is not available)
-    PYTHON         = 'py -3.11'
+    // Full path: Jenkins runs as a Windows service and cannot see the per-user 'py' launcher
+    PYTHON         = '"C:\\Users\\gauri\\AppData\\Local\\Programs\\Python\\Python311\\python.exe"'
     // Your live backend health URL (edit after deploying on Render)
     API_HEALTH_URL = 'https://rosteriq-api.onrender.com/api/health'
+    // Keep package caches off the full C: drive
+    PIP_CACHE_DIR    = 'D:\\jenkins\\cache\\pip'
+    npm_config_cache = 'D:\\jenkins\\cache\\npm'
   }
 
   stages {
