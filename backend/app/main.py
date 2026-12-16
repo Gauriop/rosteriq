@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-
+from fastapi.responses import RedirectResponse
 from .bootstrap import init_db
 from .config import CORS_ORIGINS
 from .routers import auth, crud, insights, roster
@@ -23,7 +23,9 @@ for r in crud.routers:
 app.include_router(roster.router)
 app.include_router(insights.router)
 
-
+@app.get("/", include_in_schema=False)
+def root():
+    return RedirectResponse("/docs")   # the bare URL opens the interactive API docs
 @app.get("/api/health")
 def health():
     return {"status": "ok"}
