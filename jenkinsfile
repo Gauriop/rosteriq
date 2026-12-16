@@ -1,0 +1,66 @@
+pipeline {
+  agent any
+
+  options {
+    timestamps()
+    timeout(time: 25, unit: 'MINUTES')
+  }
+
+  environment {
+    // Python launcher on the Jenkins machine (use 'python' if 'py -3.11' is not available)
+    PYTHON         = 'py -3.11'
+    // Your live backend health URL (edit after deploying on Render)
+    API_HEALTH_URL = 'https://rosteriq-api.onrender.com/api/health'
+  }
+
+  stages {
+    stage('Backend: install & test') {
+      steps {
+        dir('backend') {
+          bat '%PYTHON% -m venv .venv'
+          bat '.venv\\Scripts\\python -m pip install --upgrade pip'
+          bat '.venv\\Scripts\\python -m pip install -r requirements.txt'
+          bat '.venv\\Scripts\\python -m pytest -q --junitxml=test-results.xml'
+        }
+      }
+      post {
+        always { junit allowEmptyResults: true, testResults: 'backend/test-results.xml' }
+      }
+    }
+
+    stage('Frontend: install & build') {
+      steps {
+        dir('frontend') {
+          bat 'npm ci --no-audit --no-fund'
+          bat 'npm run build'
+        }
+      }
+    }
+
+    stage('Deploy backend (Render)') {
+      when { expression { env.GIT_BRANCH == 'origin/main' || env.GIT_BRANCH == 'main' } }
+      steps {
+        // Only reached when every test above passed
+        withCredentials([string(credentialsId: 'render-deploy-hook', variable: 'RENDER_HOOK')]) {
+          bat 'curl -fsS -X POST "%RENDER_HOOK%"'
+        }
+      }
+    }
+
+    stage('Smoke test live API') {
+      when { expression { env.GIT_BRANCH == 'origin/main' || env.GIT_BRANCH == 'main' } }
+      steps {
+        // Render needs a minute to build and wake up, so retry a few times
+        retry(8) {
+          sleep time: 30, unit: 'SECONDS'
+          bat 'curl -fsS %API_HEALTH_URL%'
+        }
+      }
+    }
+  }
+
+  post {
+    success { echo 'Pipeline passed: tests green, frontend builds, backend deployed.' }
+    failure { echo 'Pipeline failed: nothing was deployed. Check the stage logs above.' }
+  }
+}
