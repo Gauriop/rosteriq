@@ -16,7 +16,7 @@ pipeline {
     // Full path: Jenkins runs as a Windows service and cannot see the per-user 'py' launcher
     PYTHON         = '"C:\\Users\\gauri\\AppData\\Local\\Programs\\Python\\Python311\\python.exe"'
     // Your live backend health URL (edit after deploying on Render)
-    API_HEALTH_URL = 'https://rosteriq-api.onrender.com/api/health'
+    API_HEALTH_URL = 'https://rosteriq-bvvu.onrender.com/api/health'
     // Keep package caches off the full C: drive
     PIP_CACHE_DIR    = 'D:\\jenkins\\cache\\pip'
     npm_config_cache = 'D:\\jenkins\\cache\\npm'
